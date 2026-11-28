@@ -89,6 +89,10 @@ nav{border-top:1px solid #262626}nav button{opacity:1;color:#a8a8a8}nav button.o
 .fctl{display:flex;align-items:center;justify-content:center;gap:34px}
 .fctl button{font-size:30px;width:56px;height:56px}
 .fctl #fpp{background:#fff;color:#000;border-radius:50%;font-size:26px;width:68px;height:68px}
+
+.sheet input[type=range]{padding:0;border:0;background:none;accent-color:#fff;height:30px;margin-bottom:4px}
+.rimg{bottom:84px}
+#ftrim{width:40px;height:40px;font-size:20px}
 </style></head><body>
 <div id="app">
 <header><h1>Velo</h1><button class="ib" id="addBtn" aria-label="Scan for songs" style="font-size:22px;font-weight:700">↻</button></header>
@@ -97,7 +101,7 @@ nav{border-top:1px solid #262626}nav button{opacity:1;color:#a8a8a8}nav button.o
 <div class="ctl"><button id="prev">⏮</button><button id="pp">▶</button><button id="next">⏭</button></div><div class="prog"><div id="pg"></div></div></div>
 <nav id="nav"></nav>
 </div>
-<div id="full"><div class="ftop"><button id="fclose" aria-label="Close">⌄</button><span>Now playing</span><span style="width:40px"></span></div>
+<div id="full"><div class="ftop"><button id="fclose" aria-label="Close">⌄</button><span>Now playing</span><button id="ftrim" aria-label="Trim">✂</button></div>
 <div class="fart" id="fArt"></div>
 <div class="finfo"><b id="fT"></b><small id="fS"></small></div>
 <input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="Seek">
@@ -167,9 +171,9 @@ function playQ(ids,i,isReel){reelMode=!!isReel;queue=ids;qi=i;load()}
 let curUrl=null,loadTok=0,dragging=false;
 async function load(){
   const s=song(queue[qi]);if(!s)return;const tok=++loadTok;
-  $('#mT').textContent=s.name;$('#mS').textContent=s.type=='short'?'Short':'Long';
+  $('#mT').textContent=s.name;$('#mS').textContent=s.type=='short'?'Mini':'Song';
   const a=$('#mArt');a.style.backgroundImage=s.img?`url(${url(s.id,'img')})`:'';a.textContent=s.img?'':s.name[0];
-  $('#fT').textContent=s.name;$('#fS').textContent=s.type=='short'?'Short':'Long';
+  $('#fT').textContent=s.name;$('#fS').textContent=s.type=='short'?'Mini':'Song';
   const fa=$('#fArt');fa.style.backgroundImage=s.img?`url(${url(s.id,'img')})`:'';fa.textContent=s.img?'':s.name[0];
   $('#mini').style.display=reelMode?'none':'flex';syncList();
   let src;
@@ -184,7 +188,7 @@ $('#next').onclick=()=>step(1);$('#prev').onclick=()=>au.currentTime>3?au.curren
 $('#pp').onclick=()=>au.paused?au.play():au.pause();
 au.onended=()=>{if(!reelMode)step(1)};
 au.onplay=au.onpause=()=>{$('#pp').textContent=$('#fpp').textContent=au.paused?'▶':'⏸'};
-au.ontimeupdate=()=>{const d=au.duration||0,t=au.currentTime||0;$('#pg').style.width=(d?t/d*100:0)+'%';
+au.ontimeupdate=()=>{const d=au.duration||0,t=au.currentTime||0;if(previewEnd!=null&&t>=previewEnd){au.pause();previewEnd=null}$('#pg').style.width=(d?t/d*100:0)+'%';
   if(!dragging){$('#seek').value=d?t/d*1000:0;$('#tc').textContent=fmt(t)}$('#td').textContent=fmt(d)};
 const sk=$('#seek');
 sk.oninput=()=>{dragging=true;$('#tc').textContent=fmt(sk.value/1000*(au.duration||0))};
@@ -196,9 +200,9 @@ $('#fprev').onclick=()=>$('#prev').click();$('#fnext').onclick=()=>step(1);$('#f
 function syncList(){document.querySelectorAll('.row').forEach(r=>r.classList.toggle('on',r.dataset.id==queue[qi]))}
 /* ---------- views ---------- */
 const ico={home:'<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" fill="currentColor"/>',reels:'<rect x="5" y="3" width="14" height="18" rx="4" fill="currentColor"/><path d="M10 9l5 3-5 3z" fill="#000"/>',pl:'<path d="M4 6h12v2H4zm0 5h12v2H4zm0 5h8v2H4zM18 10v6.5a2.5 2.5 0 11-2-2.4V10z" fill="currentColor"/>'};
-function nav(){$('#nav').innerHTML=[['home','Home'],['reels','Reels'],['pl','Playlists']].map(([k,l])=>`<button class="${S.tab==k?'on':''}" data-t="${k}"><svg viewBox="0 0 24 24">${ico[k]}</svg>${l}</button>`).join('');
+function nav(){$('#nav').innerHTML=[['home','Home'],['reels','Minis'],['pl','Playlists']].map(([k,l])=>`<button class="${S.tab==k?'on':''}" data-t="${k}"><svg viewBox="0 0 24 24">${ico[k]}</svg>${l}</button>`).join('');
   $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;S.pl=null;if(S.tab!='reels'&&reelMode){au.pause();reelMode=false}render()})}
-const rowH=s=>`<div class="row" data-id="${esc(s.id)}"><div class="art" style="${s.img?`background-image:url(${url(s.id,'img')})`:''}">${s.img?'':esc(s.name[0]||'♪')}</div><div class="meta"><b>${esc(s.name)}</b><small>${s.type=='short'?'Short':'Long'} · ${fmt(s.dur)}</small></div><button class="dots" data-m="${esc(s.id)}" aria-label="More">⋮</button></div>`;
+const rowH=s=>`<div class="row" data-id="${esc(s.id)}"><div class="art" style="${s.img?`background-image:url(${url(s.id,'img')})`:''}">${s.img?'':esc(s.name[0]||'♪')}</div><div class="meta"><b>${esc(s.name)}</b><small>${s.type=='short'?'Mini':'Song'} · ${fmt(s.dur)}</small></div><button class="dots" data-m="${esc(s.id)}" aria-label="More">⋮</button></div>`;
 function bindRows(list,ids,isPl){
   list.querySelectorAll('.row').forEach(r=>{r.onclick=e=>{if(e.target.closest('.dots'))return;const i=ids.indexOf(r.dataset.id);playQ(ids,i)};
     r.querySelector('.dots').onclick=()=>menu(r.dataset.id,isPl)});syncList()}
@@ -214,16 +218,16 @@ function home(m){
 function plList(m){
   const L=pls.filter(p=>p.kind==S.kind);
   m.innerHTML=`<div class="bar"><h2>Playlists</h2><button class="pill" id="newPl">+ New</button></div>
-  <div class="seg"><button data-k="long" class="${S.kind=='long'?'on':''}">Long songs</button><button data-k="short" class="${S.kind=='short'?'on':''}">Short songs</button></div>
-  ${L.length?L.map(p=>`<div class="plc" data-p="${p.id}"><div class="art">${esc(p.name[0])}</div><div class="meta"><b>${esc(p.name)}</b><small>${p.ids.length} songs</small></div></div>`).join(''):`<div class="empty">No ${S.kind}-format playlists yet.</div>`}`;
+  <div class="seg"><button data-k="long" class="${S.kind=='long'?'on':''}">Songs</button><button data-k="short" class="${S.kind=='short'?'on':''}">Minis</button></div>
+  ${L.length?L.map(p=>`<div class="plc" data-p="${p.id}"><div class="art">${esc(p.name[0])}</div><div class="meta"><b>${esc(p.name)}</b><small>${p.ids.length} songs</small></div></div>`).join(''):`<div class="empty">No ${KL[S.kind]} playlists yet.</div>`}`;
   m.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{S.kind=b.dataset.k;render()});
   m.querySelectorAll('.plc').forEach(e=>e.onclick=()=>{S.pl=e.dataset.p;render()});
-  $('#newPl').onclick=()=>sheet(`<h3>New ${S.kind}-format playlist</h3><input id="pn" placeholder="Playlist name" maxlength="40"><button class="opt" id="mk">Create playlist</button>`,()=>{$('#mk').onclick=async()=>{const n=$('#pn').value.trim();if(!n)return;const p={id:'p'+Date.now(),name:n,kind:S.kind,ids:[]};pls.push(p);await put('pl',p);closeSheet();render()}})}
+  $('#newPl').onclick=()=>sheet(`<h3>New ${KL[S.kind]} playlist</h3><input id="pn" placeholder="Playlist name" maxlength="40"><button class="opt" id="mk">Create playlist</button>`,()=>{$('#mk').onclick=async()=>{const n=$('#pn').value.trim();if(!n)return;const p={id:'p'+Date.now(),name:n,kind:S.kind,ids:[]};pls.push(p);await put('pl',p);closeSheet();render()}})}
 function plView(m){
   const p=pls.find(x=>x.id==S.pl);if(!p){S.pl=null;return render()}
   p.ids=p.ids.filter(id=>song(id));
   m.innerHTML=`<div class="bar"><button class="ib" id="back">←</button><h2 style="flex:1;margin-left:8px">${esc(p.name)}</h2><button class="ib" id="delPl">🗑</button></div>
-  <div class="bar"><small>${p.kind=='short'?'Short':'Long'} format · ${p.ids.length} songs</small><button class="pill" id="shuf">🔀 Random shuffle</button></div>
+  <div class="bar"><small>${p.kind=='short'?'Minis':'Songs'} · ${p.ids.length} items</small><button class="pill" id="shuf">🔀 Random shuffle</button></div>
   <div id="list">${p.ids.length?p.ids.map(id=>rowH(song(id))).join(''):'<div class="empty">Empty. Add songs from the ⋮ menu on any song.</div>'}</div>`;
   $('#back').onclick=()=>{S.pl=null;render()};
   $('#delPl').onclick=async()=>{if(confirm('Delete this playlist?')){pls=pls.filter(x=>x!=p);await rm('pl',p.id);S.pl=null;render()}};
@@ -236,10 +240,10 @@ function shuffleAnim(ids,save,draw){
     if(Date.now()-t0<2000)setTimeout(tick,120);else{btn.disabled=false;save(cur);toast('Shuffled — order saved')}};tick()}
 function reels(m){
   m.innerHTML='';const ids=S.reelOrder.filter(id=>song(id)&&song(id).type=='short');
-  const top=document.createElement('div');top.className='rtop';top.innerHTML='<h2>Reels</h2><button class="pill" id="rshuf">🔀 Random shuffle</button>';document.body.appendChild(top);
+  const top=document.createElement('div');top.className='rtop';top.innerHTML='<h2>Minis</h2><button class="pill" id="rshuf">🔀 Random shuffle</button>';document.body.appendChild(top);
   const box=document.createElement('div');box.className='reels';$('#app').appendChild(box);
-  const draw=()=>{box.innerHTML=ids.length?ids.map(id=>{const s=song(id);return `<div class="reel" data-id="${esc(id)}" style="${s.img?`background-image:url(${url(id,'img')})`:''}">${s.img?'':`<div class="big">${esc(s.name[0])}</div>`}<div class="cap"><b>${esc(s.name)}</b><small>Short · ${fmt(s.dur)}</small></div><button class="rdots" data-m="${esc(id)}">⋮</button></div>`}).join(''):`<div class="reel"><div class="cap"><b>No short songs yet</b><small>Songs up to 90 seconds appear here. Use ⋮ on any song to mark it as short.</small></div></div>`;
-    box.querySelectorAll('.rdots').forEach(b=>b.onclick=()=>menu(b.dataset.m));
+  const draw=()=>{box.innerHTML=ids.length?ids.map(id=>{const s=song(id);return `<div class="reel" data-id="${esc(id)}" style="${s.img?`background-image:url(${url(id,'img')})`:''}">${s.img?'':`<div class="big">${esc(s.name[0])}</div>`}<div class="cap"><b>${esc(s.name)}</b><small>Mini · ${fmt(s.dur)}</small></div><button class="rdots rimg" data-i="${esc(id)}" aria-label="Add lyric photo">🖼</button><button class="rdots" data-m="${esc(id)}">⋮</button></div>`}).join(''):`<div class="reel"><div class="cap"><b>No Minis yet</b><small>Songs up to 90 seconds appear here. Use ⋮ on any song to make it a Mini, or trim one from the player.</small></div></div>`;
+    box.querySelectorAll('.rdots[data-m]').forEach(b=>b.onclick=()=>menu(b.dataset.m));box.querySelectorAll('.rimg').forEach(b=>b.onclick=()=>pickImg(b.dataset.i));
     const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&e.intersectionRatio>.6)playQ(ids,ids.indexOf(e.target.dataset.id),true)}),{root:box,threshold:.6});
     box.querySelectorAll('.reel[data-id]').forEach(r=>io.observe(r))};
   draw();$('#rshuf').onclick=()=>shuffleAnim(ids,async o=>{S.reelOrder=o.slice();await put('meta',S.reelOrder,'reelOrder')},()=>{box.scrollTop=0;draw()})}
@@ -248,16 +252,54 @@ function sheet(html,after){closeSheet();const d=document.createElement('div');d.
 const closeSheet=()=>document.querySelector('.sheet-bg')?.remove();
 function menu(id,pl){
   const s=song(id);if(!s)return;
-  sheet(`<h3>${esc(s.name)}</h3><button class="opt" id="o1">Add to playlist</button><button class="opt" id="o2">${s.img?'Change':'Add'} lyric image</button><button class="opt" id="o3">Move to ${s.type=='short'?'long':'short'} format</button>${pl?'<button class="opt" id="o4">Remove from this playlist</button>':''}<button class="opt" id="o5">Delete from Velo</button>`,()=>{
+  sheet(`<h3>${esc(s.name)}</h3><button class="opt" id="o1">Add to playlist</button><button class="opt" id="o2">${s.img?'Change':'Add'} lyric photo</button><button class="opt" id="o3">Move to ${s.type=='short'?'Songs':'Minis'}</button>${pl?'<button class="opt" id="o4">Remove from this playlist</button>':''}<button class="opt" id="o5">Delete from Velo</button>`,()=>{
     $('#o1').onclick=()=>addTo(s);
-    $('#o2').onclick=()=>{closeSheet();const f=$('#fImg');f.onchange=async()=>{if(!f.files[0])return;s.img=f.files[0];delete urls[s.id+'img'];await put('songs',s);f.value='';toast('Lyric image added');render()};f.click()};
+    $('#o2').onclick=()=>{closeSheet();pickImg(s.id)};
     $('#o3').onclick=async()=>{s.type=s.type=='short'?'long':'short';if(s.type=='short'){if(!S.reelOrder.includes(s.id))S.reelOrder.push(s.id)}await put('songs',s);await put('meta',S.reelOrder,'reelOrder');pls.forEach(p=>{if(p.kind!=s.type)p.ids=p.ids.filter(x=>x!=s.id)});await Promise.all(pls.map(p=>put('pl',p)));closeSheet();render()};
     if(pl)$('#o4').onclick=async()=>{pl.ids=pl.ids.filter(x=>x!=s.id);await put('pl',pl);closeSheet();render()};
     $('#o5').onclick=async()=>{if(!confirm('Remove from Velo? (Your file stays on the phone.)'))return;songs=songs.filter(x=>x!=s);await rm('songs',s.id);pls.forEach(p=>p.ids=p.ids.filter(x=>x!=s.id));await Promise.all(pls.map(p=>put('pl',p)));closeSheet();render()}})}
 function addTo(s){
   const L=pls.filter(p=>p.kind==s.type);
-  sheet(`<h3>Add to a ${s.type}-format playlist</h3>${L.length?L.map(p=>`<button class="opt" data-p="${p.id}">${esc(p.name)}</button>`).join(''):'<div class="empty">Create a '+s.type+'-format playlist first in the Playlists tab.</div>'}`,()=>{
+  sheet(`<h3>Add to a ${s.type=='short'?'Minis':'Songs'} playlist</h3>${L.length?L.map(p=>`<button class="opt" data-p="${p.id}">${esc(p.name)}</button>`).join(''):'<div class="empty">Create a '+(s.type=='short'?'Minis':'Songs')+' playlist first in the Playlists tab.</div>'}`,()=>{
     document.querySelectorAll('.sheet .opt').forEach(b=>b.onclick=async()=>{const p=pls.find(x=>x.id==b.dataset.p);if(!p.ids.includes(s.id))p.ids.push(s.id);await put('pl',p);closeSheet();toast('Added to '+p.name)})})}
+
+const KL={long:'Songs',short:'Minis'};let previewEnd=null;
+function pickImg(id){const f=$('#fImg');f.onchange=async()=>{const x=song(id);if(!f.files[0]||!x)return;x.img=f.files[0];delete urls[id+'img'];await put('songs',x);f.value='';toast('Lyric photo added');
+  const r=document.querySelector(`.reel[data-id="${CSS.escape(id)}"]`);if(r){r.style.backgroundImage=`url(${url(id,'img')})`;r.querySelector('.big')?.remove()}else render()};f.click()}
+/* ---- trim: cut a part of the playing song, save as a new file in Music/Velo, it joins Minis ---- */
+function wavBytes(buf,a,b){const sr=buf.sampleRate,ch=Math.min(buf.numberOfChannels,2),i0=Math.floor(a*sr),n=Math.max(1,Math.floor(b*sr)-i0),len=n*ch*2,v=new DataView(new ArrayBuffer(44+len));
+  const w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+len,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,ch,true);v.setUint32(24,sr,true);v.setUint32(28,sr*ch*2,true);v.setUint16(32,ch*2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,len,true);
+  const d=[];for(let c=0;c<ch;c++)d.push(buf.getChannelData(c));let o=44;
+  for(let i=0;i<n;i++)for(let c=0;c<ch;c++){const x=Math.max(-1,Math.min(1,d[c][i0+i]||0));v.setInt16(o,x<0?x*32768:x*32767,true);o+=2}
+  return new Uint8Array(v.buffer)}
+function b64(u){let t='';for(let i=0;i<u.length;i+=0x8000)t+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(t)}
+async function saveFile(name,bytes){
+  const P=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.VeloMedia;
+  if(!P){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([bytes],{type:'audio/wav'}));a.download=name+'.wav';a.click();return}
+  const C=786432;for(let i=0;i<bytes.length;i+=C)await P.save({name,data:b64(bytes.subarray(i,i+C)),first:i==0,last:i+C>=bytes.length})}
+function trimSheet(){
+  const s=song(queue[qi]);if(!s||!au.duration){toast('Play a song first');return}
+  const D=au.duration,a0=Math.max(0,Math.min(au.currentTime,D-1)),b0=Math.min(D,a0+60);
+  sheet(`<h3>Trim: ${esc(s.name)}</h3><div style="display:flex;justify-content:space-between"><small>Start</small><b id="ta"></b></div><input type="range" id="sa" min="0" max="${D}" step="0.1" value="${a0}">
+  <div style="display:flex;justify-content:space-between"><small>End</small><b id="tb"></b></div><input type="range" id="sb" min="0" max="${D}" step="0.1" value="${b0}">
+  <div id="tl" style="color:#a8a8a8;margin:6px 0 12px"></div><button class="opt" id="tp">▶ Preview</button><button class="opt" id="ts">Save to my phone (also adds to Minis)</button>`,()=>{
+    const sa=$('#sa'),sb=$('#sb');
+    const upd=w=>{let a=+sa.value,b=+sb.value;if(b-a<1){if(w=='a'){b=Math.min(D,a+1);a=b-1;sa.value=a}else{a=Math.max(0,b-1);b=a+1}sb.value=b}
+      $('#ta').textContent=fmt(a);$('#tb').textContent=fmt(b);$('#tl').textContent='Length: '+fmt(b-a)};
+    sa.oninput=()=>upd('a');sb.oninput=()=>upd('b');upd();
+    $('#tp').onclick=()=>{previewEnd=+sb.value;au.currentTime=+sa.value;au.play()};
+    $('#ts').onclick=async()=>{const a=+sa.value,b=+sb.value,btn=$('#ts');btn.disabled=true;btn.textContent='Saving…';previewEnd=null;au.pause();
+      try{
+        const raw=s.path?await (await fetch(curUrl)).arrayBuffer():await s.blob.arrayBuffer();
+        const ctx=new (window.AudioContext||window.webkitAudioContext)();const buf=await ctx.decodeAudioData(raw);ctx.close();
+        const name=(s.name+' (trim '+fmt(a).replace(':','-')+')').replace(/[\\/:*?"<>|]/g,'');
+        await saveFile(name,wavBytes(buf,a,b));
+        closeSheet();toast('Saved in Music/Velo');
+        await scanLibrary(true);
+        const n=songs.find(x=>x.name===name);if(n){n.type='short';if(!S.reelOrder.includes(n.id))S.reelOrder.push(n.id);await put('songs',n);await put('meta',S.reelOrder,'reelOrder');render()}
+      }catch(e){btn.disabled=false;btn.textContent='Save to my phone (also adds to Minis)';toast('Could not save: '+(e.message||e))}}})}
+$('#ftrim').onclick=trimSheet;
 /* ---------- boot ---------- */
 (async()=>{await open();songs=await all('songs');pls=await all('pl');S.reelOrder=(await getm('reelOrder'))||[];
   songs.filter(s=>s.type=='short'&&!S.reelOrder.includes(s.id)).forEach(s=>S.reelOrder.push(s.id));

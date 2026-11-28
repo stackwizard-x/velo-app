@@ -1,7 +1,11 @@
 package com.velo.player;
 
 import android.Manifest;
+import android.content.ContentValues;
 import android.database.Cursor;
+import android.net.Uri;
+import android.util.Base64;
+import java.io.OutputStream;
 import android.os.Build;
 import android.provider.MediaStore;
 import com.getcapacitor.JSArray;
@@ -79,6 +83,44 @@ public class VeloMedia extends Plugin {
             JSObject ret = new JSObject();
             ret.put("songs", arr);
             call.resolve(ret);
+        } catch (Exception e) {
+            call.reject(String.valueOf(e.getMessage()));
+        }
+    }
+
+    private OutputStream out;
+    private Uri outUri;
+
+    @PluginMethod
+    public void save(PluginCall call) {
+        try {
+            String name = call.getString("name", "Velo trim");
+            String data = call.getString("data", "");
+            boolean first = Boolean.TRUE.equals(call.getBoolean("first", false));
+            boolean last = Boolean.TRUE.equals(call.getBoolean("last", false));
+            if (first) {
+                if (Build.VERSION.SDK_INT < 29) {
+                    call.reject("Saving needs Android 10 or newer");
+                    return;
+                }
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.MediaColumns.DISPLAY_NAME, name + ".wav");
+                v.put(MediaStore.Audio.Media.TITLE, name);
+                v.put(MediaStore.MediaColumns.MIME_TYPE, "audio/x-wav");
+                v.put(MediaStore.MediaColumns.RELATIVE_PATH, "Music/Velo");
+                v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+                outUri = getContext().getContentResolver().insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, v);
+                out = getContext().getContentResolver().openOutputStream(outUri);
+            }
+            out.write(Base64.decode(data, Base64.DEFAULT));
+            if (last) {
+                out.close();
+                out = null;
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.MediaColumns.IS_PENDING, 0);
+                getContext().getContentResolver().update(outUri, v, null, null);
+            }
+            call.resolve();
         } catch (Exception e) {
             call.reject(String.valueOf(e.getMessage()));
         }
