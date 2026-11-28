@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0f140f"><title>Velo</title>
+<meta name="theme-color" content="#000000"><title>Velo</title>
 <style>
 :root{color-scheme:dark;--c1:#0f140f;--c2:#1a231a;--c3:#2b3a2b;--c4:#98A77C;--c5:#34452f;--c6:#98A77C;--ink:#E7F5DC}
 *{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
@@ -56,6 +56,39 @@ nav button.on{opacity:1;color:var(--c6)}nav svg{width:26px;height:26px}
 .sheet input{width:100%;padding:14px;border-radius:14px;border:2px solid var(--c3);background:var(--c2);color:var(--ink);font:inherit;margin-bottom:10px}
 #toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--c1);padding:10px 16px;border-radius:999px;font-size:14px;z-index:30;display:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* ===== Instagram dark ===== */
+:root{--c1:#000;--c2:#121212;--c3:#262626;--c4:#363636;--c5:#363636;--c6:#0095f6;--ink:#f5f5f5}
+body{background:#000}
+.meta small,#mini .meta small{color:#a8a8a8}
+.pill{color:#fff}.pill.soft{background:#363636;color:#fff}
+.st i{border:0;box-shadow:0 0 0 2px #000,0 0 0 4px #dc2743;color:#fff}
+.st.short i{background:#363636;color:#fff}
+.row.on .meta b{color:#0095f6}.row.on .art{background-color:#0095f6;color:#fff}
+.seg{background:none;border-radius:0;border-bottom:1px solid #262626;padding:0}
+.seg button{border-radius:0;color:#a8a8a8;padding:12px}
+.seg button.on{background:none;color:#fff;box-shadow:inset 0 -2px #fff}
+nav{border-top:1px solid #262626}nav button{opacity:1;color:#a8a8a8}nav button.on{color:#fff}
+#mini{background:#262626;color:#fff;cursor:pointer}
+#mini .prog{background:#4a4a4a}#mini .prog div{background:#fff}
+.reels{background:#000}.reel{background-color:#121212}
+.cap{background:rgba(0,0,0,.6);color:#fff}.cap small{color:#d0d0d0}
+.rdots{background:rgba(0,0,0,.55);color:#fff}
+.rtop h2{background:none;color:#fff;padding:0;font-size:22px}
+.sheet{background:#262626}.sheet button.opt{background:#363636}.sheet input{background:#121212}
+.plc,.empty{background:#121212}.ib{background:#262626}
+/* full player */
+#full{position:fixed;inset:0;max-width:520px;margin:0 auto;background:#000;z-index:15;display:flex;flex-direction:column;padding:14px 22px calc(26px + env(safe-area-inset-bottom));transform:translateY(100%);transition:transform .28s ease;visibility:hidden}
+#full.open{transform:none;visibility:visible}
+.ftop{display:flex;align-items:center;justify-content:space-between;font-weight:700}
+.ftop button{width:40px;height:40px;font-size:24px}
+.fart{width:100%;max-width:360px;aspect-ratio:1;margin:auto;border-radius:14px;background:#262626 center/cover;display:grid;place-items:center;font-size:96px;font-weight:800;color:#a8a8a8}
+.finfo{margin:18px 0 6px}.finfo b{display:block;font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.finfo small{color:#a8a8a8}
+#seek{width:100%;height:28px;accent-color:#fff;margin:6px 0 0}
+.times{display:flex;justify-content:space-between;font-size:12px;color:#a8a8a8;margin-bottom:10px}
+.fctl{display:flex;align-items:center;justify-content:center;gap:34px}
+.fctl button{font-size:30px;width:56px;height:56px}
+.fctl #fpp{background:#fff;color:#000;border-radius:50%;font-size:26px;width:68px;height:68px}
 </style></head><body>
 <div id="app">
 <header><h1>Velo</h1><button class="ib" id="addBtn" aria-label="Scan for songs" style="font-size:22px;font-weight:700">↻</button></header>
@@ -64,6 +97,12 @@ nav button.on{opacity:1;color:var(--c6)}nav svg{width:26px;height:26px}
 <div class="ctl"><button id="prev">⏮</button><button id="pp">▶</button><button id="next">⏭</button></div><div class="prog"><div id="pg"></div></div></div>
 <nav id="nav"></nav>
 </div>
+<div id="full"><div class="ftop"><button id="fclose" aria-label="Close">⌄</button><span>Now playing</span><span style="width:40px"></span></div>
+<div class="fart" id="fArt"></div>
+<div class="finfo"><b id="fT"></b><small id="fS"></small></div>
+<input type="range" id="seek" min="0" max="1000" value="0" step="1" aria-label="Seek">
+<div class="times"><span id="tc">0:00</span><span id="td">0:00</span></div>
+<div class="fctl"><button id="fprev">⏮</button><button id="fpp">▶</button><button id="fnext">⏭</button></div></div>
 <div id="toast"></div>
 <input type="file" id="fAudio" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac" multiple style="position:fixed;left:-9999px;opacity:0">
 <input type="file" id="fImg" accept="image/*" hidden>
@@ -125,22 +164,38 @@ async function scanLibrary(auto){
 document.addEventListener('click',e=>{if(e.target.closest('#allow,#addBtn'))scanLibrary(false)});
 /* ---------- playback ---------- */
 function playQ(ids,i,isReel){reelMode=!!isReel;queue=ids;qi=i;load()}
-function load(){
-  const s=song(queue[qi]);if(!s)return;
-  au.src=s.path?Capacitor.convertFileSrc('file://'+s.path.split('/').map(encodeURIComponent).join('/')):url(s.id,'blob');au.loop=reelMode;au.play().catch(()=>{});
+let curUrl=null,loadTok=0,dragging=false;
+async function load(){
+  const s=song(queue[qi]);if(!s)return;const tok=++loadTok;
   $('#mT').textContent=s.name;$('#mS').textContent=s.type=='short'?'Short':'Long';
   const a=$('#mArt');a.style.backgroundImage=s.img?`url(${url(s.id,'img')})`:'';a.textContent=s.img?'':s.name[0];
+  $('#fT').textContent=s.name;$('#fS').textContent=s.type=='short'?'Short':'Long';
+  const fa=$('#fArt');fa.style.backgroundImage=s.img?`url(${url(s.id,'img')})`:'';fa.textContent=s.img?'':s.name[0];
   $('#mini').style.display=reelMode?'none':'flex';syncList();
+  let src;
+  if(s.path){const u=Capacitor.convertFileSrc('file://'+s.path.split('/').map(encodeURIComponent).join('/'));
+    try{const b=await (await fetch(u)).blob();if(tok!=loadTok)return;if(curUrl)URL.revokeObjectURL(curUrl);curUrl=URL.createObjectURL(b);src=curUrl}catch(e){src=u}}
+  else src=url(s.id,'blob');
+  if(tok!=loadTok)return;
+  au.src=src;au.loop=reelMode;au.play().catch(()=>{});
 }
 const step=d=>{if(!queue.length)return;qi=(qi+d+queue.length)%queue.length;load()};
 $('#next').onclick=()=>step(1);$('#prev').onclick=()=>au.currentTime>3?au.currentTime=0:step(-1);
 $('#pp').onclick=()=>au.paused?au.play():au.pause();
 au.onended=()=>{if(!reelMode)step(1)};
-au.onplay=au.onpause=()=>$('#pp').textContent=au.paused?'▶':'⏸';
-au.ontimeupdate=()=>$('#pg').style.width=(au.currentTime/au.duration*100||0)+'%';
+au.onplay=au.onpause=()=>{$('#pp').textContent=$('#fpp').textContent=au.paused?'▶':'⏸'};
+au.ontimeupdate=()=>{const d=au.duration||0,t=au.currentTime||0;$('#pg').style.width=(d?t/d*100:0)+'%';
+  if(!dragging){$('#seek').value=d?t/d*1000:0;$('#tc').textContent=fmt(t)}$('#td').textContent=fmt(d)};
+const sk=$('#seek');
+sk.oninput=()=>{dragging=true;$('#tc').textContent=fmt(sk.value/1000*(au.duration||0))};
+sk.onchange=()=>{if(au.duration)au.currentTime=sk.value/1000*au.duration;dragging=false};
+const openFull=()=>{if(qi>-1&&!reelMode)$('#full').classList.add('open')};
+$('#mini').onclick=e=>{if(!e.target.closest('.ctl'))openFull()};
+$('#fclose').onclick=()=>$('#full').classList.remove('open');
+$('#fprev').onclick=()=>$('#prev').click();$('#fnext').onclick=()=>step(1);$('#fpp').onclick=()=>$('#pp').click();
 function syncList(){document.querySelectorAll('.row').forEach(r=>r.classList.toggle('on',r.dataset.id==queue[qi]))}
 /* ---------- views ---------- */
-const ico={home:'<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" fill="currentColor"/>',reels:'<rect x="5" y="3" width="14" height="18" rx="4" fill="currentColor"/><path d="M10 9l5 3-5 3z" fill="#0f140f"/>',pl:'<path d="M4 6h12v2H4zm0 5h12v2H4zm0 5h8v2H4zM18 10v6.5a2.5 2.5 0 11-2-2.4V10z" fill="currentColor"/>'};
+const ico={home:'<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z" fill="currentColor"/>',reels:'<rect x="5" y="3" width="14" height="18" rx="4" fill="currentColor"/><path d="M10 9l5 3-5 3z" fill="#000"/>',pl:'<path d="M4 6h12v2H4zm0 5h12v2H4zm0 5h8v2H4zM18 10v6.5a2.5 2.5 0 11-2-2.4V10z" fill="currentColor"/>'};
 function nav(){$('#nav').innerHTML=[['home','Home'],['reels','Reels'],['pl','Playlists']].map(([k,l])=>`<button class="${S.tab==k?'on':''}" data-t="${k}"><svg viewBox="0 0 24 24">${ico[k]}</svg>${l}</button>`).join('');
   $('#nav').querySelectorAll('button').forEach(b=>b.onclick=()=>{S.tab=b.dataset.t;S.pl=null;if(S.tab!='reels'&&reelMode){au.pause();reelMode=false}render()})}
 const rowH=s=>`<div class="row" data-id="${esc(s.id)}"><div class="art" style="${s.img?`background-image:url(${url(s.id,'img')})`:''}">${s.img?'':esc(s.name[0]||'♪')}</div><div class="meta"><b>${esc(s.name)}</b><small>${s.type=='short'?'Short':'Long'} · ${fmt(s.dur)}</small></div><button class="dots" data-m="${esc(s.id)}" aria-label="More">⋮</button></div>`;
