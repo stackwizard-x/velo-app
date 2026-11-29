@@ -2,6 +2,14 @@ package com.velo.player;
 
 import android.Manifest;
 import android.content.ContentValues;
+import android.content.Intent;
+import android.provider.Settings;
+import androidx.core.content.FileProvider;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import android.database.Cursor;
 import android.net.Uri;
 import android.util.Base64;
@@ -124,5 +132,63 @@ public class VeloMedia extends Plugin {
         } catch (Exception e) {
             call.reject(String.valueOf(e.getMessage()));
         }
+    }
+
+    @PluginMethod
+    public void installUpdate(final PluginCall call) {
+        final String link = call.getString("url", "");
+        new Thread(new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    if (Build.VERSION.SDK_INT >= 26 && !getContext().getPackageManager().canRequestPackageInstalls()) {
+                        Intent s = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            android.net.Uri.parse("package:" + getContext().getPackageName()));
+                        s.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        getContext().startActivity(s);
+                        JSObject o = new JSObject();
+                        o.put("needsPermission", true);
+                        call.resolve(o);
+                        return;
+                    }
+                    File f = new File(getContext().getCacheDir(), "velo-update.apk");
+                    HttpURLConnection c = (HttpURLConnection) new URL(link).openConnection();
+                    c.setInstanceFollowRedirects(true);
+                    c.connect();
+                    long total = c.getContentLengthLong();
+                    InputStream in = c.getInputStream();
+                    FileOutputStream fo = new FileOutputStream(f);
+                    byte[] buf = new byte[65536];
+                    long done = 0;
+                    int n;
+                    int lastPct = -1;
+                    while ((n = in.read(buf)) > 0) {
+                        fo.write(buf, 0, n);
+                        done += n;
+                        if (total > 0) {
+                            int pct = (int) (done * 100 / total);
+                            if (pct != lastPct) {
+                                lastPct = pct;
+                                JSObject pr = new JSObject();
+                                pr.put("pct", pct);
+                                notifyListeners("dl", pr);
+                            }
+                        }
+                    }
+                    fo.close();
+                    in.close();
+                    android.net.Uri u = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
+                    Intent i = new Intent(Intent.ACTION_VIEW);
+                    i.setDataAndType(u, "application/vnd.android.package-archive");
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+                    getContext().startActivity(i);
+                    JSObject ok = new JSObject();
+                    ok.put("started", true);
+                    call.resolve(ok);
+                } catch (Exception e) {
+                    call.reject(String.valueOf(e.getMessage()));
+                }
+            }
+        }).start();
     }
 }

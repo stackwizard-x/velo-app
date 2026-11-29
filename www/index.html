@@ -335,8 +335,24 @@ function trimSheet(){
         const n=songs.find(x=>x.name===name);if(n){n.type='short';if(!S.reelOrder.includes(n.id))S.reelOrder.push(n.id);await put('songs',n);await put('meta',S.reelOrder,'reelOrder');render()}
       }catch(e){btn.disabled=false;btn.textContent='Save to my phone (also adds to Minis)';toast('Could not save: '+(e.message||e))}}})}
 $('#ftrim').onclick=trimSheet;
+
+/* ---- in-app update: checks GitHub for a newer build, downloads it, opens Android's installer ---- */
+const BUILD=Number('__BUILD__')||0;
+async function checkUpdate(){
+  const P=window.Capacitor&&Capacitor.Plugins&&Capacitor.Plugins.VeloMedia;if(!P||!BUILD)return;
+  try{const j=await (await fetch('https://api.github.com/repos/stackwizard-x/velo-app/releases/latest')).json();
+    const n=parseInt(String(j.tag_name||'').replace(/\D/g,''))||0,a=(j.assets||[]).find(x=>/\.apk$/i.test(x.name));
+    if(n>BUILD&&a)sheet(`<h3>New version available</h3><p style="color:#a8a8a8;margin:0 0 14px">Velo build ${n} is ready (you have ${BUILD}).</p><button class="opt" id="upd" style="background:#0095f6;color:#fff;text-align:center">Update now</button><button class="opt" id="later" style="text-align:center">Later</button>`,()=>{
+      $('#later').onclick=closeSheet;
+      $('#upd').onclick=async()=>{const b=$('#upd');b.disabled=true;b.textContent='Downloading…';
+        try{P.addListener('dl',e=>{b.textContent='Downloading… '+e.pct+'%'});
+          const r=await P.installUpdate({url:a.browser_download_url});
+          if(r.needsPermission){b.disabled=false;b.textContent='Update now';toast('Allow "Install unknown apps" for Velo, go back, then tap Update now')}
+          else closeSheet()}catch(e){b.disabled=false;b.textContent='Update now';toast('Update failed: '+(e.message||e))}}})
+  }catch(e){}
+}
 /* ---------- boot ---------- */
 (async()=>{await open();songs=await all('songs');pls=await all('pl');S.reelOrder=(await getm('reelOrder'))||[];
   songs.filter(s=>s.type=='short'&&!S.reelOrder.includes(s.id)).forEach(s=>S.reelOrder.push(s.id));
-  render();scanLibrary(true)})();
+  render();scanLibrary(true);checkUpdate()})();
 </script></body></html>
