@@ -20,16 +20,24 @@ jobs:
         run: |
           mkdir -p ~/.android
           base64 -d signing/debug.keystore.b64 > ~/.android/debug.keystore
+          base64 -d signing/debug.keystore.b64 > signing/debug.keystore
       - run: npm install
       - run: npx cap add android
       - name: Add native music-library plugin and permission
         run: |
           sed -i "s/__BUILD__/${{ github.run_number }}/" www/index.html
+          sed -i 's/versionCode 1/versionCode ${{ github.run_number }}/' android/app/build.gradle
+          sed -i '0,/^android {/s//android {\n    signingConfigs {\n        debug {\n            storeFile file("..\/..\/signing\/debug.keystore")\n            storePassword "android"\n            keyAlias "androiddebugkey"\n            keyPassword "android"\n        }\n    }/' android/app/build.gradle
           cp native/VeloMedia.java android/app/src/main/java/com/velo/player/VeloMedia.java
           cp native/MainActivity.java android/app/src/main/java/com/velo/player/MainActivity.java
           sed -i 's#</manifest>#    <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />\n    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n</manifest>#' android/app/src/main/AndroidManifest.xml
       - run: npx cap sync android
       - run: chmod +x android/gradlew && cd android && ./gradlew assembleDebug
+      - name: Show signing fingerprint
+        continue-on-error: true
+        run: |
+          BT=$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
+          $ANDROID_HOME/build-tools/$BT/apksigner verify --print-certs android/app/build/outputs/apk/debug/app-debug.apk | grep -i "SHA-256"
       - uses: actions/upload-artifact@v4
         with:
           name: velo-apk
