@@ -3,6 +3,7 @@ package com.velo.player;
 import android.Manifest;
 import android.content.ContentValues;
 import android.content.Intent;
+import androidx.core.content.ContextCompat;
 import android.provider.Settings;
 import androidx.core.content.FileProvider;
 import java.io.File;
@@ -30,7 +31,8 @@ import com.getcapacitor.PluginMethod;
     name = "VeloMedia",
     permissions = {
         @Permission(alias = "audio", strings = { Manifest.permission.READ_MEDIA_AUDIO }),
-        @Permission(alias = "storage", strings = { Manifest.permission.READ_EXTERNAL_STORAGE })
+        @Permission(alias = "storage", strings = { Manifest.permission.READ_EXTERNAL_STORAGE }),
+        @Permission(alias = "notif", strings = { Manifest.permission.POST_NOTIFICATIONS })
     }
 )
 public class VeloMedia extends Plugin {
@@ -190,5 +192,55 @@ public class VeloMedia extends Plugin {
                 }
             }
         }).start();
+    }
+
+    static VeloMedia inst;
+
+    @Override
+    public void load() {
+        inst = this;
+    }
+
+    static void emit(String action) {
+        if (inst != null) {
+            JSObject o = new JSObject();
+            o.put("action", action);
+            inst.notifyListeners("media", o, true);
+        }
+    }
+
+    @PluginMethod
+    public void askNotif(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 33 || getPermissionState("notif") == PermissionState.GRANTED) {
+            call.resolve(granted(true));
+        } else {
+            requestPermissionForAlias("notif", call, "notifDone");
+        }
+    }
+
+    @PermissionCallback
+    private void notifDone(PluginCall call) {
+        call.resolve(granted(getPermissionState("notif") == PermissionState.GRANTED));
+    }
+
+    @PluginMethod
+    public void nowPlaying(PluginCall call) {
+        String t = call.getString("title", "Velo");
+        String s = call.getString("sub", "");
+        boolean p = Boolean.TRUE.equals(call.getBoolean("playing", true));
+        try {
+            if (NowPlayingService.svc != null) {
+                NowPlayingService.svc.show(t, s, p);
+            } else {
+                Intent i = new Intent(getContext(), NowPlayingService.class);
+                i.putExtra("title", t);
+                i.putExtra("sub", s);
+                i.putExtra("playing", p);
+                ContextCompat.startForegroundService(getContext(), i);
+            }
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(String.valueOf(e.getMessage()));
+        }
     }
 }
