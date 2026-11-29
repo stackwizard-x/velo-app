@@ -283,10 +283,13 @@ async function load(){
 const step=d=>{if(!queue.length)return;qi=(qi+d+queue.length)%queue.length;load()};
 $('#next').onclick=()=>step(1);$('#prev').onclick=()=>au.currentTime>3?au.currentTime=0:step(-1);
 $('#pp').onclick=()=>au.paused?au.play():au.pause();
-au.onended=()=>{if(!reelMode){step(1);return}
-  const box=document.querySelector('.reels'),cur=box&&box.querySelector(`.reel[data-id="${CSS.escape(queue[qi]||'')}"]`);
-  let nx=cur&&cur.nextElementSibling;if(nx&&!nx.dataset.id)nx=null;if(cur&&!nx)nx=box.querySelector('.reel[data-id]');
-  if(nx&&nx!==cur)nx.scrollIntoView({behavior:nx.offsetTop<cur.offsetTop?'auto':'smooth'});else{au.currentTime=0;au.play()}};
+au.onended=()=>{if(!reelMode){step(1);return}advanceMini()};
+function advanceMini(){
+  if(!S.auto||queue.length<2){au.currentTime=0;au.play();return}
+  qi=(qi+1)%queue.length;load();syncReel(true)}
+function syncReel(smooth){const box=document.querySelector('.reels'),r=box&&box.querySelector(`.reel[data-id="${CSS.escape(queue[qi]||'')}"]`);
+  if(r&&!document.hidden)r.scrollIntoView({behavior:smooth?'smooth':'auto'})}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&reelMode)syncReel(false)});
 au.onplay=au.onpause=()=>{$('#pp').innerHTML=$('#fpp').innerHTML=au.paused?IC.play:IC.pause;document.body.classList.toggle('playing',!au.paused);npUpdate()};
 au.ontimeupdate=()=>{const d=au.duration||0,t=au.currentTime||0;if(previewEnd!=null&&t>=previewEnd){au.pause();previewEnd=null}$('#pg').style.width=(d?t/d*100:0)+'%';
   if(!dragging){$('#seek').value=d?t/d*1000:0;$('#seek').style.setProperty('--p',(d?t/d*100:0)+'%');$('#tc').textContent=fmt(t)}$('#td').textContent=fmt(d)};
@@ -347,7 +350,7 @@ function reels(m){
   const box=document.createElement('div');box.className='reels';$('#app').appendChild(box);
   const draw=()=>{box.innerHTML=ids.length?ids.map(id=>{const s=song(id);return `<div class="reel" data-id="${esc(id)}" style="${s.img?`background-image:url(${url(id,'img')})`:''}">${s.img?'':`<div class="big">${eqHTML(22)}</div>`}<div class="cap"><b>${esc(s.name)}</b><small>Mini · ${fmt(s.dur)}</small></div><button class="rdots rimg" data-i="${esc(id)}" aria-label="Add lyric photo">${IC.img}</button><button class="rdots" data-m="${esc(id)}">${IC.more}</button></div>`}).join(''):`<div class="reel"><div class="cap"><b>No Minis yet</b><small>Songs up to 90 seconds appear here. Use ⋮ on any song to make it a Mini, or trim one from the player.</small></div></div>`;
     box.querySelectorAll('.rdots[data-m]').forEach(b=>b.onclick=()=>menu(b.dataset.m));box.querySelectorAll('.rimg').forEach(b=>b.onclick=()=>pickImg(b.dataset.i));
-    const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&e.intersectionRatio>.6)playQ(ids,ids.indexOf(e.target.dataset.id),true)}),{root:box,threshold:.6});
+    const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting&&e.intersectionRatio>.6&&!(reelMode&&queue[qi]===e.target.dataset.id))playQ(ids,ids.indexOf(e.target.dataset.id),true)}),{root:box,threshold:.6});
     box.querySelectorAll('.reel[data-id]').forEach(r=>io.observe(r))};
   draw();$('#rauto').onclick=async()=>{S.auto=!S.auto;await put('meta',S.auto,'auto');$('#rauto').textContent=S.auto?'Auto: on':'Auto: off';if(reelMode)au.loop=!S.auto};$('#rshuf').onclick=()=>shuffleAnim(ids,async o=>{S.reelOrder=o.slice();await put('meta',S.reelOrder,'reelOrder')},()=>{box.scrollTop=0;draw()})}
 /* ---------- sheets ---------- */
