@@ -482,7 +482,7 @@ function renameSheet(s){
       if(!n||n===s.name){closeSheet();return}
       b.disabled=true;b.textContent='Renaming…';
       try{
-        if(P&&s.path){const r=await P.rename({id:Number(s.id),name:n});if(r&&r.path)s.path=r.path}
+        if(P&&s.path){const r=await P.rename({id:String(s.id),name:n});if(r&&r.path)s.path=r.path}
         s.name=n;await put('songs',s);closeSheet();
         if(song(queue[qi])===s){$('#mT').textContent=n;$('#fT').textContent=n;npUpdate()}
         toast(s.path?'Renamed on your phone too':'Renamed');render()

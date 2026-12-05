@@ -255,10 +255,14 @@ public class VeloMedia extends Plugin {
 
     @PluginMethod
     public void rename(PluginCall call) {
-        Long id = call.getLong("id");
+        Long id = idOf(call);
         String name = call.getString("name", "");
-        if (id == null || name == null || name.isEmpty()) {
-            call.reject("Missing name");
+        if (id == null) {
+            call.reject("Could not find this song on the phone");
+            return;
+        }
+        if (name == null || name.isEmpty()) {
+            call.reject("Type a new name first");
             return;
         }
         if (Build.VERSION.SDK_INT < 29) {
@@ -268,8 +272,21 @@ public class VeloMedia extends Plugin {
         doRename(call, false);
     }
 
+    private Long idOf(PluginCall call) {
+        try {
+            String s = call.getString("id");
+            if (s != null && !s.isEmpty()) return Long.parseLong(s.trim());
+        } catch (Exception e) {
+        }
+        try {
+            return call.getData().getLong("id");
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     private void doRename(PluginCall call, boolean retried) {
-        long id = call.getLong("id");
+        long id = idOf(call);
         String name = call.getString("name");
         Uri uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id);
         ContentResolver cr = getContext().getContentResolver();
