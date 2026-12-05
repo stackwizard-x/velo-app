@@ -1,6 +1,15 @@
 package com.velo.player;
 
 import android.Manifest;
+import android.app.Activity;
+import android.app.RecoverableSecurityException;
+import android.content.ContentResolver;
+import android.content.ContentUris;
+import android.content.IntentSender;
+import androidx.activity.result.ActivityResult;
+import androidx.activity.result.IntentSenderRequest;
+import androidx.activity.result.contract.ActivityResultContracts;
+import com.getcapacitor.annotation.ActivityCallback;
 import android.content.ContentValues;
 import android.content.Intent;
 import androidx.core.content.ContextCompat;
@@ -241,6 +250,92 @@ public class VeloMedia extends Plugin {
             call.resolve();
         } catch (Exception e) {
             call.reject(String.valueOf(e.getMessage()));
+        }
+    }
+
+    @PluginMethod
+    public void rename(PluginCall call) {
+        Long id = call.getLong("id");
+        String name = call.getString("name", "");
+        if (id == null || name == null || name.isEmpty()) {
+            call.reject("Missing name");
+            return;
+        }
+        if (Build.VERSION.SDK_INT < 29) {
+            call.reject("Renaming files needs Android 10 or newer");
+            return;
+        }
+        doRename(call, false);
+    }
+
+    private void doRename(PluginCall call, boolean retried) {
+        long id = call.getLong("id");
+        String name = call.getString("name");
+        Uri uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id);
+        ContentResolver cr = getContext().getContentResolver();
+        try {
+            String ext = "";
+            Cursor c = cr.query(uri, new String[] { MediaStore.MediaColumns.DISPLAY_NAME }, null, null, null);
+            if (c != null) {
+                if (c.moveToFirst()) {
+                    String d = c.getString(0);
+                    int k = d == null ? -1 : d.lastIndexOf('.');
+                    if (k > 0) ext = d.substring(k);
+                }
+                c.close();
+            }
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, name + ext);
+            v.put(MediaStore.Audio.Media.TITLE, name);
+            int n = cr.update(uri, v, null, null);
+            if (n < 1) {
+                call.reject("Could not rename this file");
+                return;
+            }
+            String path = null;
+            Cursor q = cr.query(uri, new String[] { MediaStore.Audio.Media.DATA }, null, null, null);
+            if (q != null) {
+                if (q.moveToFirst()) path = q.getString(0);
+                q.close();
+            }
+            JSObject o = new JSObject();
+            o.put("path", path);
+            call.resolve(o);
+        } catch (SecurityException se) {
+            if (retried) {
+                call.reject("Android did not allow renaming this file");
+                return;
+            }
+            try {
+                IntentSender sender = null;
+                if (Build.VERSION.SDK_INT >= 30) {
+                    sender = MediaStore.createWriteRequest(cr, java.util.Collections.singletonList(uri)).getIntentSender();
+                } else if (se instanceof RecoverableSecurityException) {
+                    sender = ((RecoverableSecurityException) se).getUserAction().getActionIntent().getIntentSender();
+                }
+                if (sender == null) {
+                    call.reject("Not allowed to rename this file");
+                    return;
+                }
+                Intent i = new Intent(ActivityResultContracts.StartIntentSenderForResult.ACTION_INTENT_SENDER_REQUEST)
+                    .putExtra(ActivityResultContracts.StartIntentSenderForResult.EXTRA_INTENT_SENDER_REQUEST,
+                        new IntentSenderRequest.Builder(sender).build());
+                startActivityForResult(call, i, "renameDone");
+            } catch (Exception e2) {
+                call.reject(String.valueOf(e2.getMessage()));
+            }
+        } catch (Exception e) {
+            call.reject(String.valueOf(e.getMessage()));
+        }
+    }
+
+    @ActivityCallback
+    private void renameDone(PluginCall call, ActivityResult r) {
+        if (call == null) return;
+        if (r.getResultCode() == Activity.RESULT_OK) {
+            doRename(call, true);
+        } else {
+            call.reject("Permission was not given");
         }
     }
 }
