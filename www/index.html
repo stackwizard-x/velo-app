@@ -181,6 +181,7 @@ body.playing .eq i{animation-play-state:running}
 .search input{flex:1;min-width:0;background:none;border:0;outline:0;color:#fff;font:inherit;font-size:15px}
 .search input::placeholder{color:#8e8e8e}
 #hqx{display:none;flex:none;width:22px;height:22px;border-radius:50%;background:#5a5a5a;color:#000;font-size:16px;line-height:22px;text-align:center}
+#hseg{position:sticky;top:0;z-index:3;background:#000;margin-top:0}
 </style></head><body>
 <div id="app">
 <header><h1>Velo</h1><button class="ib" id="addBtn" aria-label="Scan for songs" style="font-size:22px;font-weight:700">↻</button></header>
@@ -329,17 +330,18 @@ function render(){
 function home(m){
   const stories=pls.map(p=>`<div class="st ${p.kind}" data-p="${p.id}"><i>${esc(p.name[0])}</i><span>${esc(p.name)}</span></div>`).join('');
   m.innerHTML=`<div class="search">${IC.search}<input id="hq" type="text" inputmode="search" enterkeyhint="search" placeholder="Search songs" autocomplete="off" value="${esc(S.q||'')}"><button id="hqx" aria-label="Clear">&times;</button></div>`
-    +(pls.length?`<div class="stories">${stories}</div>`:'')+'<div id="hres"></div>';
+    +(pls.length?`<div class="stories">${stories}</div>`:'')+'<div class="seg" id="hseg"></div><div id="hres"></div>';
   m.querySelectorAll('.st').forEach(e=>e.onclick=()=>{S.tab='pl';S.pl=e.dataset.p;render()});
   const fill=()=>{
-    const q=(S.q||'').trim().toLowerCase(),by=k=>songs.filter(s=>s.type==k&&(!q||s.name.toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name));
-    const L=by('long'),M=by('short'),R=$('#hres');$('#hqx').style.display=S.q?'block':'none';
-    if(!songs.length){R.innerHTML=emptyH;return}
-    if(q&&!L.length&&!M.length){R.innerHTML=`<div class="empty">No songs match “${esc(S.q.trim())}”.</div>`;return}
-    const sec=(t,id,list,empty)=>`<div class="sec"><h2>${t}</h2><small>${list.length}</small></div><div id="${id}">${list.length?list.map(rowH).join(''):empty}</div>`;
-    R.innerHTML=sec('Songs','listL',L,'<div class="empty">No long songs yet.</div>')+sec('Minis','listM',M,'<div class="empty">No Minis yet. Songs up to 90 seconds land here, or trim a part from the player.</div>');
-    if(L.length)bindRows($('#listL'),L.map(s=>s.id));
-    if(M.length)bindRows($('#listM'),M.map(s=>s.id))};
+    const q=(S.q||'').trim().toLowerCase(),by=t=>songs.filter(s=>s.type==t&&(!q||s.name.toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name));
+    const L=by('long'),M=by('short'),k=S.hk||'long',list=k=='long'?L:M,sg=$('#hseg'),R=$('#hres');
+    $('#hqx').style.display=S.q?'block':'none';
+    if(!songs.length){sg.style.display='none';R.innerHTML=emptyH;return}
+    sg.style.display='';
+    sg.innerHTML=`<button data-k="long" class="${k=='long'?'on':''}">Songs · ${L.length}</button><button data-k="short" class="${k=='short'?'on':''}">Minis · ${M.length}</button>`;
+    sg.querySelectorAll('button').forEach(b=>b.onclick=()=>{S.hk=b.dataset.k;fill()});
+    if(!list.length){R.innerHTML=`<div class="empty">${q?'No '+(k=='long'?'songs':'Minis')+' match “'+esc(S.q.trim())+'”.':(k=='long'?'No long songs yet.':'No Minis yet. Songs up to 90 seconds land here, or trim a part from the player.')}</div>`;return}
+    R.innerHTML='<div id="listX">'+list.map(rowH).join('')+'</div>';bindRows($('#listX'),list.map(s=>s.id))};
   $('#hq').oninput=e=>{S.q=e.target.value;fill()};
   $('#hqx').onclick=()=>{S.q='';$('#hq').value='';fill();$('#hq').focus()};
   fill()}
